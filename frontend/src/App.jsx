@@ -587,7 +587,7 @@ const ensureCampusConnectId = async (user) => {
 };
 
 
-const COMPETITION_SHEET_ID = "1FJeOaJj9fA5_KzY7m8DE5sOVczXvG7YHxplOmaKfNLA";
+const COMPETITION_SHEET_ID = "19s4dN-0-rjACV0q8JIdloiMI2ErUpGo85hsNhKLkUqo";
 const COMPETITION_SHEET_NAME = "List of Competitions 26-27";
 const COMPETITION_SHEET_URL = `https://docs.google.com/spreadsheets/d/${COMPETITION_SHEET_ID}/edit?usp=sharing`;
 
@@ -949,6 +949,36 @@ const fetchGvizJson = async (spreadsheetId, sheetName = "") => {
   return response.text();
 };
 
+
+const fetchCompetitionSheetJson = async () => {
+  const user = auth.currentUser;
+
+  if (!user) {
+    throw new Error("COMPETITION_API_AUTH_REQUIRED");
+  }
+
+  const idToken = await user.getIdToken();
+
+  const response = await fetch("https://campus-connect-khaki-kappa.vercel.app/api/competitions", {
+    method: "GET",
+    headers: {
+      Authorization: `Bearer ${idToken}`,
+    },
+    cache: "no-store",
+  });
+
+  const data = await response.json();
+
+  if (!response.ok || !data.success || !data.table) {
+    throw new Error(
+      data.error || `COMPETITION_API_HTTP_${response.status}`
+    );
+  }
+
+  return JSON.stringify({ table: data.table });
+};
+
+
 const cleanDetailText = (value) =>
   normalizeSheetText(value)
     .replace(/^[-–—•]+\s*/, "")
@@ -1074,7 +1104,7 @@ const resolveCompetitionOfficialUrl = async (competition) => {
 
   // Re-read only the public competition dashboard at click time.
   try {
-    const mainJson = await fetchGvizJson(COMPETITION_SHEET_ID, COMPETITION_SHEET_NAME);
+    const mainJson = await fetchCompetitionSheetJson();
     const mainRows = parseGoogleVisualizationResponse(mainJson);
     const target = normalizeCompetitionKey(competition.name);
     const mainRow = mainRows.find((row) => normalizeCompetitionKey(row.sourceName) === target);
@@ -1310,25 +1340,7 @@ const parseGoogleVisualizationResponse = (text) => {
 };
 
 const fetchLiveCompetitionDashboard = async () => {
-  const params = new URLSearchParams({
-    tqx: "out:json",
-    sheet: COMPETITION_SHEET_NAME,
-  });
-
-  const endpoint =
-    `https://docs.google.com/spreadsheets/d/${COMPETITION_SHEET_ID}/gviz/tq?${params.toString()}`;
-
-  const response = await fetch(endpoint, {
-    method: "GET",
-    cache: "no-store",
-    credentials: "omit",
-  });
-
-  if (!response.ok) {
-    throw new Error(`GOOGLE_SHEET_HTTP_${response.status}`);
-  }
-
-  const text = await response.text();
+  const text = await fetchCompetitionSheetJson();
   const rawRows = parseGoogleVisualizationResponse(text);
 
   const competitions = rawRows
@@ -1387,9 +1399,8 @@ const fetchLiveCompetitionDashboard = async () => {
 };
 
 const fetchAllCompetitionDashboard = async () => {
-  const text = await fetchGvizJson(COMPETITION_SHEET_ID, COMPETITION_SHEET_NAME);
-  const rawRows = parseGoogleVisualizationResponse(text);
-
+const text = await fetchCompetitionSheetJson();
+const rawRows = parseGoogleVisualizationResponse(text);
   const competitions = rawRows
     .filter((row) => row.sourceName)
     .map((row) => {

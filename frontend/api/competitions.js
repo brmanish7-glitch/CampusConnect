@@ -67,7 +67,38 @@ function sendJson(response, statusCode, data) {
   return response.status(statusCode).json(data);
 }
 
+function setCompetitionCors(request, response) {
+  const allowedOrigins = [
+    "https://campus-connect28.web.app",
+    "http://localhost:5173",
+  ];
+
+  const origin = request.headers.origin;
+
+  if (allowedOrigins.includes(origin)) {
+    response.setHeader("Access-Control-Allow-Origin", origin);
+  }
+
+  response.setHeader("Vary", "Origin");
+  response.setHeader(
+    "Access-Control-Allow-Methods",
+    "GET, OPTIONS"
+  );
+  response.setHeader(
+    "Access-Control-Allow-Headers",
+    "Authorization, Content-Type, Accept"
+  );
+  response.setHeader("Access-Control-Max-Age", "86400");
+}
+
+
 module.exports = async function handler(request, response) {
+  setCompetitionCors(request, response);
+
+  if (request.method === "OPTIONS") {
+    return response.status(204).end();
+  }
+
   if (request.method !== "GET") {
     return sendJson(response, 405, {
       success: false,
